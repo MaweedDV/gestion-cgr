@@ -1,66 +1,72 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# Sistema Municipal de Gestión de Requerimientos CGR — Puerto Montt
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Proyecto Laravel 12 estructurado para **PHP 8.2 + MySQL 8**, con interfaz en español y logo institucional aportado por el usuario. Integra los módulos de las etapas 1 a 5.
 
-## About Laravel
+## Incluye
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+- Inicio/cierre de sesión (sin registro público).
+- Usuarios y perfiles: administrador, Dirección de Control, Dirección Jurídica y unidad municipal.
+- Requerimientos, asignación, flujo de actuaciones, adjuntos privados y prórrogas.
+- Panel principal, bandeja, control de plazos, reportes CSV compatibles con Excel.
+- Avisos internos, comando `cgr:generar-avisos` y programación diaria.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+## Instalación local paso a paso
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+**Requisitos:** PHP 8.2 con extensiones habituales de Laravel (mbstring, pdo_mysql, openssl, fileinfo, tokenizer, xml, ctype); Composer 2; MySQL 8; conexión a internet para descargar dependencias. El archivo ZIP **no incluye la carpeta `vendor`** ni un archivo `.env` con credenciales.
 
-## Learning Laravel
+1. Descomprima el proyecto en una carpeta local, por ejemplo `C:\proyectos\gestion-cgr`.
+2. Abra PowerShell en la carpeta donde está `composer.json`.
+3. Instale dependencias:
+   ```powershell
+   composer install
+   ```
+4. Copie el ejemplo de configuración:
+   ```powershell
+   Copy-Item .env.example .env
+   php artisan key:generate
+   ```
+5. En MySQL cree base de datos y usuario con privilegios limitados:
+   ```sql
+   CREATE DATABASE cgr_puerto_montt CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
+   CREATE USER 'cgr_local'@'localhost' IDENTIFIED BY 'REEMPLAZAR_CON_CLAVE_SEGURA';
+   GRANT ALL PRIVILEGES ON cgr_puerto_montt.* TO 'cgr_local'@'localhost';
+   ```
+6. Abra `.env` y ajuste `DB_DATABASE`, `DB_USERNAME`, `DB_PASSWORD`, `APP_URL`, `APP_TIMEZONE=America/Santiago`.
+7. Cree las tablas:
+   ```powershell
+   php artisan migrate
+   ```
+8. **Solo en desarrollo:** declare una clave de pruebas de al menos 16 caracteres en `CGR_SEED_PASSWORD` del `.env` y ejecute:
+   ```powershell
+   php artisan db:seed
+   ```
+   Las cuentas iniciales de prueba son `admin.cgr@example.test`, `control.cgr@example.test`, `juridica.cgr@example.test` y `unidad.cgr@example.test`. Todas usan la contraseña configurada en `CGR_SEED_PASSWORD`; cámbiela antes de usar datos reales. En producción **no ejecute este seeder**.
+9. Inicie el servidor local:
+   ```powershell
+   php artisan serve
+   ```
+10. Abra `http://127.0.0.1:8000/ingresar`.
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+## Avisos internos
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+Para probar los recordatorios manualmente:
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+```powershell
+php artisan cgr:generar-avisos
+```
 
-## Laravel Sponsors
+El programador está definido en `routes/console.php` para ejecutarlos diariamente a las 08:00. En producción configure una única entrada de cron para ejecutar `php artisan schedule:run` cada minuto. En Windows, programe el comando equivalente en el Programador de tareas.
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+## Recomendaciones de despliegue
 
-### Premium Partners
+- Configurar HTTPS y `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=https://...` y `SESSION_SECURE_COOKIE=true`.
+- **La raíz pública del servidor debe apuntar exclusivamente a la carpeta `public/`**; nunca a la raíz del proyecto.
+- No publicar `.env`, `vendor`, `storage/app/private` ni respaldos.
+- Mantener documentos CGR en almacenamiento privado y respaldos cifrados.
+- Revisar restricciones por dirección y usuario, perfiles de firma, procesos Bizagi y reglas de prórrogas con las unidades responsables.
+- Verificar política institucional de conservación documental, bitácoras y control de acceso.
+- No hay firma electrónica, envío directo a CGR ni integración automática SIAD. Los comprobantes externos se registran manualmente.
 
-- **[Vehikl](https://vehikl.com/)**
-- **[Tighten Co.](https://tighten.co)**
-- **[WebReinvent](https://webreinvent.com/)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel/)**
-- **[Cyber-Duck](https://cyber-duck.co.uk)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Jump24](https://jump24.co.uk)**
-- **[Redberry](https://redberry.international/laravel/)**
-- **[Active Logic](https://activelogic.com)**
-- **[byte5](https://byte5.de)**
-- **[OP.GG](https://op.gg)**
+## Estado de verificación
 
-## Contributing
-
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Se revisó la sintaxis de todos los archivos PHP y la estructura del paquete. **No se ejecutaron `composer install`, migraciones reales, pruebas de interfaz o de envío de avisos** en este entorno, porque no hay Composer ni conexión al servidor MySQL del municipio. Se requiere prueba funcional local antes de producción.
