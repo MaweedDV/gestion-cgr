@@ -17,7 +17,7 @@
         *{box-sizing:border-box}
         body{margin:0;background:var(--pm-fondo);color:var(--pm-texto);font-size:15px}
         .app-shell{display:flex;min-height:100vh}
-        .sidebar{width:290px;background:linear-gradient(180deg,var(--pm-azul-oscuro),var(--pm-azul));color:#fff;padding:22px 18px;position:sticky;top:0;height:100vh}
+        .sidebar{width:290px;background:linear-gradient(180deg,var(--pm-azul-oscuro),var(--pm-azul));color:#fff;padding:22px 18px;position:sticky;top:0;height:100vh;overflow-y:auto}
         .sidebar .brand{display:flex;align-items:center;gap:14px;text-decoration:none;color:#fff;margin-bottom:22px}
         .sidebar .brand img{width:54px;height:54px;object-fit:contain;background:#fff;border-radius:14px;padding:6px}
         .sidebar .brand-title{font-size:1.15rem;line-height:1.15;font-weight:700}
@@ -85,7 +85,7 @@
         <a class="menu-link {{ request()->routeIs('requerimientos.index') ? 'active' : '' }}" href="{{ route('requerimientos.index') }}">
             <span>📄</span><span>Requerimientos</span>
         </a>
-        @if(in_array(auth()->user()->rol ?? '', ['administrador','direccion_control','direccion_juridica']))
+        @if(in_array(auth()->user()->rol ?? '', ['administrador','direccion_control','direccion_juridica','oficina_partes']))
             <a class="menu-link {{ request()->routeIs('requerimientos.create') ? 'active' : '' }}" href="{{ route('requerimientos.create') }}">
                 <span>➕</span><span>Nuevo requerimiento</span>
             </a>
@@ -93,10 +93,18 @@
 
         <div class="nav-section-title">Apoyo de gestión</div>
         <a class="menu-link {{ request()->routeIs('bandeja.*') ? 'active' : '' }}" href="{{ route('bandeja.index') }}"><span>📥</span><span>Bandeja de trabajo</span></a>
+        @if(auth()->user()->rol !== 'oficina_partes')
+        <a class="menu-link {{ request()->routeIs('derivaciones.*') ? 'active' : '' }}" href="{{ route('derivaciones.index') }}"><span>📤</span><span>Derivaciones internas</span></a>
+        <a class="menu-link {{ request()->routeIs('prorrogas.*') ? 'active' : '' }}" href="{{ route('prorrogas.index') }}"><span>📅</span><span>Gestión de prórrogas</span></a>
+        @endif
+        @if(in_array(auth()->user()->rol,['administrador','direccion_control','direccion_juridica','oficina_partes'],true))
+        <a class="menu-link {{ request()->routeIs('despachos.*') ? 'active' : '' }}" href="{{route('despachos.index')}}"><span>📬</span><span>Despachos oficiales</span></a>
+        @endif
         <a class="menu-link {{ request()->routeIs('avisos.*') ? 'active' : '' }}" href="{{ route('avisos.index') }}"><span>🔔</span><span>Mis avisos</span></a>
         <a class="menu-link {{ request()->routeIs('plazos.*') ? 'active' : '' }}" href="{{route('plazos.index')}}"><span>⏱️</span><span>Control de plazos</span></a>
         <a class="menu-link {{ request()->routeIs('reportes.*') ? 'active' : '' }}" href="{{route('reportes.index')}}"><span>📊</span><span>Reportes</span></a>
         @if(auth()->user()?->rol === 'administrador')
+            <a class="menu-link {{ request()->routeIs('unidades.*') ? 'active' : '' }}" href="{{route('unidades.index')}}"><span>🏢</span><span>Unidades municipales</span></a>
             <a class="menu-link {{ request()->routeIs('usuarios.*') ? 'active' : '' }}" href="{{route('usuarios.index')}}"><span>👥</span><span>Usuarios y perfiles</span></a>
         @endif
 
@@ -113,7 +121,10 @@
                 <h1>@yield('cabecera_titulo', 'Gestión de requerimientos')</h1>
                 <span class="topbar-sub">@yield('cabecera_subtitulo', 'Plataforma institucional para seguimiento y control de Contraloría')</span>
             </div>
-            <div class="user-chip">{{ auth()->user()->name ?? 'Funcionario' }}</div>
+            <div class="d-flex align-items-center gap-3">
+                <a class="btn btn-outline-primary position-relative" href="{{ route('avisos.index') }}" aria-label="Mis avisos sin leer">🔔 <span class="badge bg-primary">{{ \App\Models\AvisoCgr::where('usuario_id',auth()->id())->whereNull('leido_el')->count() }}</span></a>
+                <div class="user-chip">{{ auth()->user()->name ?? 'Funcionario' }}</div>
+            </div>
         </div>
 
         <main class="page">

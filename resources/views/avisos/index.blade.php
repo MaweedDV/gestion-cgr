@@ -14,7 +14,8 @@
  <div class="border-bottom py-3 d-flex justify-content-between gap-3 flex-wrap">
   <div class="flex-grow-1"><div class="fw-semibold">{{ $aviso->titulo }} @if(!$aviso->leido_el)<span class="badge bg-primary">Nuevo</span>@endif</div>
    <p class="mb-1">{{ $aviso->mensaje }}</p><div class="small text-muted">{{ $aviso->created_at->format('d/m/Y H:i') }}</div>
-   @if($aviso->requerimiento)<a href="{{route('requerimientos.show',$aviso->requerimiento)}}">Abrir expediente {{ $aviso->requerimiento->folio }}</a>@endif
+   @if($aviso->derivacion_id)<a href="{{ route('derivaciones.show',$aviso->derivacion_id) }}">Abrir derivación</a>
+   @elseif($aviso->requerimiento)<a href="{{route('requerimientos.show',$aviso->requerimiento)}}">Abrir expediente {{ $aviso->requerimiento->folio }}</a>@endif
   </div>
   @if(!$aviso->leido_el)<form method="POST" action="{{route('avisos.leido',$aviso)}}">@csrf @method('PATCH')<button class="btn btn-outline-primary btn-sm">Marcar leído</button></form>@endif
  </div>

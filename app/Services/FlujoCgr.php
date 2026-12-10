@@ -14,8 +14,6 @@ class FlujoCgr {
     // [origen, destino, perfiles, exige documento, exige referencia externa]
     private const JURIDICA = [
         'analizar' => ['recepcion','analisis',self::J,false,false],
-        'definir_plazo' => ['analisis','plazo_definido',self::J,false,false],
-        'derivar' => ['plazo_definido','esperando_antecedentes',self::J,false,false],
         'recordar' => ['esperando_antecedentes','esperando_antecedentes',self::J,false,false],
         'recibir_antecedentes' => ['esperando_antecedentes','redaccion',self::U,true,false],
         'preparar_respuesta' => ['redaccion','revision',self::J,true,false],
@@ -55,10 +53,13 @@ class FlujoCgr {
         };
     }
     public static function acciones(Requerimiento $r, User $u): array {
-        if(!$u->activo || $r->etapa_flujo==='cerrado') return [];
-        if($u->rol==='unidad' && $r->responsable_id !== $u->id) return [];
+        if(!$u->activo || $r->estado==='finalizado' || in_array($r->etapa_flujo,['cerrado','despacho_pendiente'],true)) return [];
+        if(!in_array($u->rol,['administrador', $r->area==='juridica'?'direccion_juridica':'direccion_control'],true)) return [];
         $out=[];
         foreach(self::catalogo($r) as $accion=>$def){
+            if(in_array($accion,['derivar','cerrar','registrar_envio'],true)) continue; // El nuevo módulo registra destinatarios reales.
+            if($accion==='recibir_antecedentes' && $u->rol==='unidad' && $r->derivaciones()->exists()) continue;
+            if(in_array($accion,['recibir_antecedentes','registrar_respuesta','cerrar'],true) && $r->derivaciones()->whereNotIn('estado',['aceptada','anulada'])->exists()) continue;
             if($def[0]===$r->etapa_flujo && in_array($u->rol,$def[2],true)) $out[$accion]=$def;
         }
         return $out;
@@ -71,7 +72,7 @@ class FlujoCgr {
             [$origen,$destino,$roles,$documento,$externo]=$validas[$accion];
             if($documento){
                 $id=$datos['documento_cgr_id']??null;
-                if(!$id || !$r->documentos()->whereKey($id)->exists()) throw ValidationException::withMessages(['documento_cgr_id'=>'Seleccione un documento previamente adjuntado a este requerimiento.']);
+                if(!$id || !$r->documentos()->whereKey($id)->where(fn($q)=>$q->whereNull('respuesta_derivacion_id')->orWhereHas('respuestaDerivacion',fn($a)=>$a->where('estado','aceptada')->whereHas('derivacion',fn($d)=>$d->where('estado','aceptada'))))->exists()) throw ValidationException::withMessages(['documento_cgr_id'=>'Seleccione un documento previamente adjuntado a este requerimiento.']);
             }
             if($externo && (empty($datos['referencia_externa']) || empty($datos['fecha_actuacion']))) throw ValidationException::withMessages(['referencia_externa'=>'Debe indicar folio y fecha del comprobante de envío externo.']);
             if($accion==='derivar' && (!$r->responsable_id || !$r->fecha_limite_interna)) throw ValidationException::withMessages(['accion'=>'Antes de derivar, asigne responsable y plazo interno.']);
@@ -93,7 +94,7 @@ class FlujoCgr {
             $r->movimientosFlujo()->create([
                 'usuario_id'=>$u->id,'accion'=>$accion,'etapa_origen'=>$origen,'etapa_destino'=>$destino,
                 'observacion'=>$datos['observacion'],'documento_cgr_id'=>$datos['documento_cgr_id']??null,
-                'referencia_externa'=>$datos['referencia_externa']??null,'fecha_actuacion'=>$datos['fecha_actuacion']??null,
+                'referencia_externa'=>$datos['referencia_externa']??null,'fecha_actuacion'=>$externo?$datos['fecha_actuacion']:now('America/Santiago')->toDateString(),
             ]);
             $r->actuaciones()->create([
                 'usuario_id'=>$u->id,'accion'=>'flujo','estado_anterior'=>$origen,'estado_nuevo'=>$destino,

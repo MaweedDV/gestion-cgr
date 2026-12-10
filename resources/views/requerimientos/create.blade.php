@@ -16,17 +16,21 @@
                 <label class="form-label">Área</label>
                 <select class="form-select" name="area" required>
                     <option value="">Seleccione</option>
-                    <option value="control" @selected(old('area')==='control')>Dirección de Control</option>
-                    <option value="juridica" @selected(old('area')==='juridica')>Dirección Jurídica</option>
-                    <option value="siad" @selected(old('area')==='siad')>SIAD</option>
+                    @foreach(['control'=>'Dirección de Control','juridica'=>'Dirección Jurídica','siad'=>'SIAD'] as $valor=>$nombre)
+                        @if(in_array($valor,$areas,true))
+                            <option value="{{ $valor }}" @selected(old('area',count($areas)===1?$areas[0]:'')===$valor)>{{ $nombre }}</option>
+                        @endif
+                    @endforeach
                 </select>
             </div>
             <div class="col-md-4">
                 <label class="form-label">Tipo de requerimiento</label>
                 <select class="form-select" name="tipo" required>
                     <option value="">Seleccione</option>
-                    @foreach(['preinforme'=>'Preinforme','informe_final'=>'Informe final','oficio_conocimiento'=>'Oficio en conocimiento','oficio'=>'Oficio','ventanilla_unica'=>'Observación Ventanilla Única','seo'=>'SEO','circular_siad'=>'Circular SIAD'] as $v => $l)
-                        <option value="{{ $v }}" @selected(old('tipo')===$v)>{{ $l }}</option>
+                    @foreach($tiposPorArea as $areaTipo=>$tipos)
+                        @foreach($tipos as $v=>$l)
+                            <option data-area="{{ $areaTipo }}" value="{{ $v }}" @selected(old('tipo')===$v)>{{ $l }}</option>
+                        @endforeach
                     @endforeach
                 </select>
             </div>
@@ -60,14 +64,14 @@
             </div>
             <div class="col-md-4">
                 <label class="form-label">Plazo interno</label>
-                <input class="form-control" type="date" name="fecha_limite_interna" value="{{ old('fecha_limite_interna') }}">
+                <input class="form-control" type="date" name="fecha_limite_interna" required value="{{ old('fecha_limite_interna') }}">
             </div>
             <div class="col-md-6">
                 <label class="form-label">Responsable inicial</label>
                 <select class="form-select" name="responsable_id">
                     <option value="">Sin asignar</option>
                     @foreach($usuarios as $u)
-                        <option value="{{ $u->id }}" @selected(old('responsable_id')==$u->id)>{{ $u->name }}</option>
+                        <option data-rol="{{ $u->rol }}" value="{{ $u->id }}" @selected(old('responsable_id')==$u->id)>{{ $u->name }}</option>
                     @endforeach
                 </select>
             </div>
@@ -82,4 +86,24 @@
         </div>
     </form>
 </div>
+<script>
+(() => {
+    const area = document.querySelector('select[name="area"]');
+    const tipo = document.querySelector('select[name="tipo"]');
+    const responsable = document.querySelector('select[name="responsable_id"]');
+    const opcionesTipo = [...tipo.options].map(o => o.cloneNode(true));
+    const opcionesResponsable = [...responsable.options].map(o => o.cloneNode(true));
+    function filtrar(select, opciones, atributo, valor) {
+        const anterior = select.value;
+        select.replaceChildren(...opciones.filter(o => !o.value || o.dataset[atributo] === valor).map(o => o.cloneNode(true)));
+        select.value = [...select.options].some(o => o.value === anterior) ? anterior : '';
+    }
+    function actualizar() {
+        filtrar(tipo, opcionesTipo, 'area', area.value);
+        filtrar(responsable, opcionesResponsable, 'rol', area.value === 'juridica' ? 'direccion_juridica' : (area.value ? 'direccion_control' : ''));
+    }
+    area.addEventListener('change', actualizar);
+    actualizar();
+})();
+</script>
 @endsection

@@ -3,6 +3,7 @@
 @section('cabecera_titulo','Detalle del requerimiento')
 @section('cabecera_subtitulo','Seguimiento completo del expediente, actuaciones, documentos y control de flujo')
 @section('contenido')
+@include('despachos.form')
 <div class="mb-3">
     <a href="{{ route('requerimientos.index') }}" class="btn btn-outline-secondary btn-sm">← Volver al listado</a>
 </div>
@@ -30,8 +31,43 @@
         <div class="info-item"><strong>Plazo interno</strong>{{ $requerimiento->fecha_limite_interna?->format('d/m/Y') ?? '—' }}</div>
         <div class="info-item"><strong>Responsable</strong>{{ $requerimiento->responsable?->name ?? 'Pendiente de asignación' }}</div>
     </div>
+    @if($requerimiento->estado!=='finalizado')
+    <div class="mt-3 d-flex flex-wrap gap-3">
+    @foreach(['Plazo CGR'=>$requerimiento->fecha_limite,'Plazo interno'=>$requerimiento->fecha_limite_interna] as $nombre=>$fecha)
+      @if($fecha)
+      @php
+          $dias = (int) now('America/Santiago')->startOfDay()->diffInDays(
+              \Carbon\Carbon::parse($fecha->toDateString(), 'America/Santiago'),
+              false
+          );
+      @endphp
+      <span class="{{ $dias<0?'text-danger':($dias<=3?'text-warning':'') }}"><strong>{{$nombre}}:</strong> {{$dias<0?'Vencido hace '.abs($dias):'Restan '.$dias}} días corridos</span>
+      @endif
+    @endforeach
+    </div>
+    @endif
 </div>
 
+@if(in_array(auth()->user()->rol,['administrador',\App\Http\Controllers\DerivacionController::rolResponsable($requerimiento)],true))
+<div class="panel p-3 mb-4">
+ <div class="d-flex justify-content-between flex-wrap gap-2"><h2 class="section-title">Derivaciones internas</h2>
+ @if(\App\Http\Controllers\DerivacionController::puedeDerivar($requerimiento,auth()->user()))<a class="btn btn-primary" href="{{route('derivaciones.create',$requerimiento)}}">Nueva derivación múltiple</a>@endif</div>
+ @php
+ $derivaciones=$requerimiento->derivaciones()->with('unidad')->get();
+ $vigentes=$derivaciones->where('estado','!=','anulada');
+ $aceptadas=$vigentes->where('estado','aceptada')->count();
+ @endphp
+ <p>Respuestas aceptadas: {{$aceptadas}} de {{$vigentes->count()}} derivaciones vigentes · Anuladas: {{$derivaciones->where('estado','anulada')->count()}}</p>
+ @if($vigentes->count())<div class="progress mb-3"><div class="progress-bar" style="width: {{round(100*$aceptadas/$vigentes->count())}}%">{{round(100*$aceptadas/$vigentes->count())}}%</div></div>@endif
+ @if(auth()->user()->rol===\App\Http\Controllers\DerivacionController::rolResponsable($requerimiento) && $requerimiento->estado!=='finalizado' && $vigentes->contains(fn($d)=>$d->pendienteUnidad()))
+ <form method="POST" action="{{route('derivaciones.recordar',$requerimiento)}}" class="mb-3">@csrf <button class="btn btn-outline-primary">Enviar recordatorio a unidades pendientes</button></form>
+ @endif
+ @forelse($derivaciones as $d)
+ <div class="border-bottom py-2"><strong>{{ $d->unidad->nombre }}</strong> · {{ $d->estado }} · Plazo: {{ $d->fecha_limite->format('d/m/Y') }} @if($d->pendienteUnidad() && $requerimiento->estado!=='finalizado') · {{ $d->diasRestantes() }} días corridos restantes @endif · <a href="{{route('derivaciones.show',$d)}}">Ver respuestas</a></div>
+ @empty <p class="text-muted">No existen derivaciones individuales registradas.</p> @endforelse
+ <a href="{{route('derivaciones.index')}}">Consultar bandeja de derivaciones</a>
+</div>
+@endif
 <div class="row g-4">
     <div class="col-xl-5">
         <div class="panel p-3 mb-4">
@@ -68,7 +104,7 @@
             @endif
         </div>
 
-        @if(in_array(auth()->user()->rol,['administrador','direccion_control','direccion_juridica']))
+        @if(in_array(auth()->user()->rol,['administrador',\App\Http\Controllers\DerivacionController::rolResponsable($requerimiento)],true) && !in_array($requerimiento->etapa_flujo,['cerrado','despacho_pendiente'],true))
             <div class="panel p-3 mb-4">
                 <div class="section-title">Asignar responsable</div>
                 <p class="section-subtitle mb-3">Defina funcionario y unidad municipal a cargo</p>
@@ -85,7 +121,7 @@
             </div>
         @endif
 
-        @if($requerimiento->estado !== 'finalizado')
+        @if($requerimiento->estado !== 'finalizado' && $requerimiento->etapa_flujo !== 'despacho_pendiente' && in_array(auth()->user()->rol,['administrador','oficina_partes',\App\Http\Controllers\DerivacionController::rolResponsable($requerimiento)],true))
             <div class="panel p-3 mb-4">
                 <div class="section-title">Adjuntar documento</div>
                 <p class="section-subtitle mb-3">Suba respaldos, respuestas, oficios u otros anexos</p>
@@ -96,18 +132,13 @@
                 </form>
             </div>
 
+            @if(\App\Http\Controllers\ProrrogaController::direccion($requerimiento,auth()->user()) && \App\Http\Controllers\ProrrogaController::abierta($requerimiento) && $requerimiento->fecha_limite)
             <div class="panel p-3 mb-4">
-                <div class="section-title">Solicitar prórroga</div>
-                <p class="section-subtitle mb-3">Registre una ampliación de plazo para revisión interna</p>
-                <form method="post" action="{{ route('requerimientos.prorrogas',$requerimiento) }}">
-                    @csrf
-                    <label class="form-label">Nueva fecha solicitada</label>
-                    <input class="form-control mb-2" type="date" name="nueva_fecha_solicitada" required>
-                    <label class="form-label">Fundamento</label>
-                    <textarea class="form-control mb-3" name="motivo" required></textarea>
-                    <button class="btn btn-outline-primary">Registrar solicitud</button>
-                </form>
+                <div class="section-title">Solicitar prórroga oficial CGR</div>
+                <p class="section-subtitle">El plazo oficial se mantiene hasta registrar la resolución de Contraloría. El despacho se realiza por el canal institucional vigente.</p>
+                @include('prorrogas.solicitar',['rutaSolicitud'=>route('requerimientos.prorrogas',$requerimiento)])
             </div>
+            @endif
         @endif
 
         <div class="panel p-3">
@@ -167,39 +198,10 @@
         <div class="panel p-3">
             <div class="section-title">Prórrogas</div>
             <p class="section-subtitle mb-3">Solicitudes de ampliación de plazo y su resolución</p>
-            @forelse($requerimiento->prorrogas as $p)
-                <div class="border-bottom py-3">
-                    <div class="d-flex justify-content-between gap-3 flex-wrap">
-                        <strong>{{ ucfirst($p->estado) }}</strong>
-                        <span>Solicitada: {{ $p->nueva_fecha_solicitada->format('d/m/Y') }}</span>
-                    </div>
-                    <p class="mb-2 mt-2">{{ $p->motivo }}</p>
-                    @if($p->estado==='solicitada' && in_array(auth()->user()->rol,['administrador','direccion_control','direccion_juridica']))
-                        <form method="post" action="{{ route('prorrogas.resolver',$p) }}" class="row g-2 align-items-end">
-                            @csrf
-                            <div class="col-md-4">
-                                <label class="form-label">Resolución</label>
-                                <select name="estado" class="form-select" required>
-                                    <option value="aprobada">Aprobar</option>
-                                    <option value="rechazada">Rechazar</option>
-                                </select>
-                            </div>
-                            <div class="col-md-4">
-                                <label class="form-label">Nueva fecha aprobada</label>
-                                <input type="date" name="nueva_fecha_aprobada" class="form-control">
-                            </div>
-                            <div class="col-md-4">
-                                <label class="form-label">Observaciones</label>
-                                <input name="observaciones" class="form-control" required>
-                            </div>
-                            <div class="col-12">
-                                <button class="btn btn-outline-primary btn-sm">Resolver solicitud</button>
-                            </div>
-                        </form>
-                    @endif
-                </div>
+            @forelse($requerimiento->prorrogas->filter(fn($p)=>\App\Http\Controllers\ProrrogaController::puedeVer($p,auth()->user())) as $p)
+                @include('prorrogas.ficha',['p'=>$p])
             @empty
-                <div class="empty-state">No hay solicitudes de prórroga registradas.</div>
+                <div class="empty-state">No hay solicitudes de prórroga disponibles.</div>
             @endforelse
         </div>
     </div>

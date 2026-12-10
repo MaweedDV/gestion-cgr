@@ -1,5 +1,5 @@
 <?php
-use App\Http\Controllers\{DashboardController, RequerimientoController, FlujoCgrController, PlazosController, ReportesController, UsuariosController, AvisosCgrController, BandejaCgrController};
+use App\Http\Controllers\{DashboardController, RequerimientoController, FlujoCgrController, PlazosController, ReportesController, UsuariosController, AvisosCgrController, BandejaCgrController, UnidadesController};
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth'])->group(function(){
@@ -11,18 +11,39 @@ Route::middleware(['auth'])->group(function(){
     Route::get('plazos',[PlazosController::class,'index'])->name('plazos.index');
     Route::get('reportes',[ReportesController::class,'index'])->name('reportes.index');
     Route::get('reportes/csv',[ReportesController::class,'csv'])->name('reportes.csv');
+    Route::get('unidades/crear',[UnidadesController::class,'create'])->name('unidades.create');
+    Route::get('unidades',[UnidadesController::class,'index'])->name('unidades.index');
+    Route::post('unidades',[UnidadesController::class,'store'])->name('unidades.store');
+    Route::get('unidades/{unidad}/editar',[UnidadesController::class,'edit'])->name('unidades.edit');
+    Route::put('unidades/{unidad}',[UnidadesController::class,'update'])->name('unidades.update');
+    Route::patch('unidades/{unidad}/estado',[UnidadesController::class,'estado'])->name('unidades.estado');
     Route::get('usuarios',[UsuariosController::class,'index'])->name('usuarios.index');
     Route::get('usuarios/crear',[UsuariosController::class,'create'])->name('usuarios.create');
     Route::post('usuarios',[UsuariosController::class,'store'])->name('usuarios.store');
     Route::get('usuarios/{usuario}/editar',[UsuariosController::class,'edit'])->name('usuarios.edit');
     Route::put('usuarios/{usuario}',[UsuariosController::class,'update'])->name('usuarios.update');
     Route::patch('usuarios/{usuario}/estado',[UsuariosController::class,'estado'])->name('usuarios.estado');
+    Route::get('derivaciones',[\App\Http\Controllers\DerivacionController::class,'index'])->name('derivaciones.index');
+    Route::get('requerimientos/{requerimiento}/derivaciones/crear',[\App\Http\Controllers\DerivacionController::class,'create'])->name('derivaciones.create');
+    Route::post('requerimientos/{requerimiento}/derivaciones',[\App\Http\Controllers\DerivacionController::class,'store'])->name('derivaciones.store');
+    Route::patch('derivaciones/{derivacion}/recibir',[\App\Http\Controllers\DerivacionController::class,'recibir'])->name('derivaciones.recibir');
+    Route::get('derivaciones/{derivacion}',[\App\Http\Controllers\RespuestaDerivacionController::class,'show'])->name('derivaciones.show');
+    Route::post('derivaciones/{derivacion}/responder',[\App\Http\Controllers\RespuestaDerivacionController::class,'responder'])->name('derivaciones.responder');
+    Route::post('derivaciones/{derivacion}/revisar',[\App\Http\Controllers\RespuestaDerivacionController::class,'revisar'])->name('derivaciones.revisar');
+    Route::post('derivaciones/{derivacion}/anular',[\App\Http\Controllers\RespuestaDerivacionController::class,'anular'])->name('derivaciones.anular');
+    Route::post('requerimientos/{requerimiento}/derivaciones/recordar',[\App\Http\Controllers\RespuestaDerivacionController::class,'recordar'])->name('derivaciones.recordar');
+    Route::get('despachos',[\App\Http\Controllers\DespachoController::class,'index'])->name('despachos.index');
+    Route::post('requerimientos/{requerimiento}/despacho/solicitar',[\App\Http\Controllers\DespachoController::class,'solicitar'])->name('despachos.solicitar');
+    Route::post('requerimientos/{requerimiento}/despacho/finalizar',[\App\Http\Controllers\DespachoController::class,'finalizar'])->name('despachos.finalizar');
     Route::resource('requerimientos', RequerimientoController::class)->only(['index','create','store','show']);
     Route::post('requerimientos/{requerimiento}/asignar',[RequerimientoController::class,'asignar'])->name('requerimientos.asignar');
     Route::post('requerimientos/{requerimiento}/documentos',[RequerimientoController::class,'subirDocumento'])->name('requerimientos.documentos');
     Route::get('documentos/{documento}/descargar',[RequerimientoController::class,'descargar'])->name('documentos.descargar');
-    Route::post('requerimientos/{requerimiento}/prorrogas',[RequerimientoController::class,'solicitarProrroga'])->name('requerimientos.prorrogas');
-    Route::post('prorrogas/{prorroga}/resolver',[RequerimientoController::class,'resolverProrroga'])->name('prorrogas.resolver');
+    Route::post('requerimientos/{requerimiento}/prorrogas',[\App\Http\Controllers\ProrrogaController::class,'oficial'])->name('requerimientos.prorrogas');
+    Route::get('prorrogas',[\App\Http\Controllers\ProrrogaController::class,'index'])->name('prorrogas.index');
+    Route::post('derivaciones/{derivacion}/prorrogas',[\App\Http\Controllers\ProrrogaController::class,'interna'])->name('derivaciones.prorrogas');
+    Route::get('prorrogas/{prorroga}/documento/{tipo}',[\App\Http\Controllers\ProrrogaController::class,'descargar'])->name('prorrogas.descargar');
+    Route::post('prorrogas/{prorroga}/resolver',[\App\Http\Controllers\ProrrogaController::class,'resolver'])->name('prorrogas.resolver');
     Route::post('requerimientos/{requerimiento}/flujo',[FlujoCgrController::class,'ejecutar'])->name('requerimientos.flujo');
     });
 });
